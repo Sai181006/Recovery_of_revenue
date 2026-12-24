@@ -1,0 +1,23 @@
+{
+  "data": "Hinglish-TOP, human-annotated part; voice-assistant requests, not payment replies",
+  "sentences": {
+    "train": 2993,
+    "dev": 1390,
+    "test": 5907,
+    "test_dropped_as_seen_in_train": 606
+  },
+  "metric": "exact span match; a date counts only if every word of it is found",
+  "word_list": {
+    "precision": 0.2534,
+    "recall": 0.3418,
+    "span_f1": 0.2911,
+    "sentences_fully_right": 0.5952
+  },
+  "logistic_regression": {
+    "C": 3,
+    "precision": 0.5208,
+    "recall": 0.6119,
+    "span_f1": 0.5627,
+    "sentences_fully_right": 0.7549
+  }
+}

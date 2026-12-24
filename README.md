@@ -81,6 +81,11 @@ flowchart LR
 
 "Synthetic recoveries" in the evaluation are a declared fixture label, not observed revenue, lift or causal evidence.
 
+## Machine learning (in progress)
+
+[`ml/`](ml/README.md) is the Python side: reading customer replies in English, Hindi and Hinglish.
+Baselines, metrics and the [plan](ml/PLAN.md) are in place. It is not connected to Relay yet.
+
 ## Limitations
 
 - No real customers, no production deployment, no real money processed.

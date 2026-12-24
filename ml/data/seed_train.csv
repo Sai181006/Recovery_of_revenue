@@ -1,0 +1,57 @@
+id,text,labels,split,writer,card,kind
+s001,"salary Friday ko aayegi, tab kar dunga",promise_to_pay,train,ai-draft,seed,clean
+s002,I'll pay tomorrow evening for sure,promise_to_pay,train,ai-draft,seed,clean
+s003,"kal tak ho jayega payment, thoda time do",promise_to_pay,train,ai-draft,seed,clean
+s004,"Can pay on the 5th, account is empty right now",promise_to_pay,train,ai-draft,seed,clean
+s005,parso bhar dungi pakka,promise_to_pay,train,ai-draft,seed,clean
+s006,"Will add money to my account tonight, try again",promise_to_pay,train,ai-draft,seed,clean
+s007,2 din baad kar deta hu,promise_to_pay,train,ai-draft,seed,clean
+s008,कल शाम तक कर दूंगा,promise_to_pay,train,ai-draft,seed,clean
+s009,Please stop sending me these messages,opt_out,train,ai-draft,seed,clean
+s010,msg mat karo baar baar,opt_out,train,ai-draft,seed,clean
+s011,Don't call me again about this,opt_out,train,ai-draft,seed,clean
+s012,band karo yaar ye reminders,opt_out,train,ai-draft,seed,clean
+s013,Unsubscribe me from all of this,opt_out,train,ai-draft,seed,clean
+s014,mujhe message mat bhejo please,opt_out,train,ai-draft,seed,clean
+s015,"No more texts, thanks",opt_out,train,ai-draft,seed,clean
+s016,मुझे मैसेज मत करो,opt_out,train,ai-draft,seed,clean
+s017,"Payment ho gaya hai, check karo",already_paid,train,ai-draft,seed,clean
+s018,I already paid this yesterday,already_paid,train,ai-draft,seed,clean
+s019,paise cut ho gaye mere account se,already_paid,train,ai-draft,seed,clean
+s020,Amount was debited this morning,already_paid,train,ai-draft,seed,clean
+s021,kar diya hai UPI se subah,already_paid,train,ai-draft,seed,clean
+s022,"It's done, please look at your end",already_paid,train,ai-draft,seed,clean
+s023,maine kal hi pay kar diya tha,already_paid,train,ai-draft,seed,clean
+s024,पैसे कट गए हैं मेरे खाते से,already_paid,train,ai-draft,seed,clean
+s025,I never signed up for this plan,dispute,train,ai-draft,seed,clean
+s026,"ye galat amount hai, 499 nahi 299 tha",dispute,train,ai-draft,seed,clean
+s027,"You charged me twice last month, I want a refund",dispute,train,ai-draft,seed,clean
+s028,maine ye subscription liya hi nahi,dispute,train,ai-draft,seed,clean
+s029,"This was cancelled in October, why am I being billed",dispute,train,ai-draft,seed,clean
+s030,kyu kata paisa? maine cancel kiya tha,dispute,train,ai-draft,seed,clean
+s031,That's not my account,dispute,train,ai-draft,seed,clean
+s032,गलत पैसे काटे हैं आपने,dispute,train,ai-draft,seed,clean
+s033,"Card expire ho gaya, naya card kaise add karu?",new_method,train,ai-draft,seed,clean
+s034,Can I pay by UPI instead?,new_method,train,ai-draft,seed,clean
+s035,"I got a new card, send me the link",new_method,train,ai-draft,seed,clean
+s036,dusra card use karna hai,new_method,train,ai-draft,seed,clean
+s037,Want to change the bank account for this,new_method,train,ai-draft,seed,clean
+s038,"link bhejo, main card badal deta hu",new_method,train,ai-draft,seed,clean
+s039,How do I update my card details,new_method,train,ai-draft,seed,clean
+s040,नया कार्ड लगाना है,new_method,train,ai-draft,seed,clean
+s041,ok,,train,ai-draft,seed,clean
+s042,Who is this?,,train,ai-draft,seed,clean
+s043,Is the gym open on Sunday?,,train,ai-draft,seed,clean
+s044,kitna amount hai total,,train,ai-draft,seed,clean
+s045,Thanks,,train,ai-draft,seed,clean
+s046,Send me the invoice copy please,,train,ai-draft,seed,clean
+s047,kaun bol raha hai,,train,ai-draft,seed,clean
+s048,Which plan am I on?,,train,ai-draft,seed,clean
+s049,Friday ko pay kar dunga but please stop messaging me daily,promise_to_pay|opt_out,train,ai-draft,seed,clean
+s050,Paying on Monday. Don't message me again till then,promise_to_pay|opt_out,train,ai-draft,seed,clean
+s051,"Naya card kal aayega, usse pay kar dunga",promise_to_pay|new_method,train,ai-draft,seed,clean
+s052,"I'll pay tomorrow with a different card, send the link",promise_to_pay|new_method,train,ai-draft,seed,clean
+s053,I already paid and you still deducted it twice,already_paid|dispute,train,ai-draft,seed,clean
+s054,"Payment ho gaya tha, phir do baar kyu kata? refund karo",already_paid|dispute,train,ai-draft,seed,clean
+s055,"Not my subscription, stop texting me",opt_out|dispute,train,ai-draft,seed,clean
+s056,"maine liya hi nahi ye, message mat karo",opt_out|dispute,train,ai-draft,seed,clean
