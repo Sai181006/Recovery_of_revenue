@@ -115,22 +115,23 @@ test('only admins may override and action must remain eligible', () => {
 });
 test('override dispatch and delivery update are idempotent', () => {
   const { service } = setup();
+  // One day after the automatic reminder, so the cooldown has passed.
   const first = service.override(
     'merchant_demo:sub_experience',
     'SEND_GENTLE_REMINDER',
     'merchant_admin',
-    '2026-08-23T13:00:00.000Z',
+    '2026-08-24T12:00:00.000Z',
   );
   const second = service.override(
     'merchant_demo:sub_experience',
     'SEND_GENTLE_REMINDER',
     'merchant_admin',
-    '2026-08-23T13:00:00.000Z',
+    '2026-08-24T12:00:00.000Z',
   );
   assert.equal(second.outbox.length, first.outbox.length);
   const item = second.outbox[0]!;
-  service.markDelivered(item.id, 'merchant_operator', '2026-08-23T13:05:00.000Z');
-  const delivered = service.markDelivered(item.id, 'merchant_operator', '2026-08-23T13:05:00.000Z');
+  service.markDelivered(item.id, 'merchant_operator', '2026-08-24T12:05:00.000Z');
+  const delivered = service.markDelivered(item.id, 'merchant_operator', '2026-08-24T12:05:00.000Z');
   assert.equal(delivered.outbox[0]!.status, 'SIMULATED_DELIVERED');
   assert.equal(
     delivered.audit.filter((a: { kind: string }) => a.kind === 'DELIVERY_UPDATED').length,

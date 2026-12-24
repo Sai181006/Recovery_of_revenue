@@ -62,6 +62,9 @@ flowchart LR
 
 - **Episodes:** a failure after a recovery (next billing cycle) opens a new episode with a fresh contact cap. A normal monthly `subscription.charged` with nothing open is ignored, so routine revenue is never counted as "recovered".
 - **Stale events** (older than the current state) are audited but cannot trigger new actions.
+- **Waits** caused by quiet hours, the cooldown or a platform retry are stored and checked again when they end.
+- **Suppression** set by the merchant lasts across billing cycles until an admin allows contact again.
+- **Restarted billing** (`activated`, `resumed`) is not a recovery. Only a payment is credited.
 - **Consent** gates customer contact only; merchant escalation (e.g. a halted subscription) does not need it.
 - More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMAS.md](docs/SCHEMAS.md).
 
@@ -85,7 +88,7 @@ flowchart LR
 - No authentication: roles come from a header. Protection is limited to `READ_ONLY` and one shared `ADMIN_TOKEN`.
 - Live webhook decisions come from fixed rules. The Claude advisor adapter is tested only against a mocked provider; `npm run evaluate:live` (needs your API key, billed) has not been run.
 - Real Razorpay test-mode capture tooling exists, but no events have been captured yet.
-- Single process, local SQLite, no scheduler (a "wait" decision is never revisited).
+- Single process, local SQLite. Waits are revisited by an in-process timer, in production mode only.
 
 Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
@@ -101,6 +104,7 @@ Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `DATA_PATH`                                              | `data/recovery.sqlite` | SQLite file                                                                      |
 | `READ_ONLY`                                              | `false`                | Refuse every merchant control                                                    |
 | `ADMIN_TOKEN`                                            | unset                  | Shared Bearer token; required in production for data routes and controls         |
+| `POLICY_TIMEZONE`                                        | `Asia/Kolkata`         | Time zone for quiet hours                                                        |
 | `WEBHOOK_ENABLED`, `RAZORPAY_WEBHOOK_SECRET`             | `false`, unset         | Enable `POST /webhooks/razorpay`; the secret is required when enabled            |
 | `WEBHOOK_ASSUME_CONSENT`, `WEBHOOK_ASSUME_CONTACT_ROUTE` | `false`                | Test mode only: let customer-contact decisions appear (delivery stays simulated) |
 
@@ -110,7 +114,7 @@ Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### HTTP routes
 
-`GET /health`, `GET /cases`, `GET /cases/{id}`, `GET /evaluation`, `GET /webhook-receipts`, `POST /webhooks/razorpay`, `POST /cases/{id}/suppress`, `POST /cases/{id}/override`, `POST /outbox/{id}/deliver`. Errors are `{ error, code, message }` with stable codes; internal details are never returned.
+`GET /health`, `GET /cases`, `GET /cases/{id}`, `GET /evaluation`, `GET /webhook-receipts`, `POST /webhooks/razorpay`, `POST /cases/{id}/suppress`, `POST /cases/{id}/allow-contact`, `POST /cases/{id}/override`, `POST /outbox/{id}/deliver`. Errors are `{ error, code, message }` with stable codes; internal details are never returned.
 
 ### Code layout
 

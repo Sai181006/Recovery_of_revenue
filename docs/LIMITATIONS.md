@@ -42,11 +42,18 @@ processed no real money.
   been run** (it needs the owner's API key and is billed), so there is no evidence yet that
   the model is better, or worse, than the fixed rules.
 - **Event coverage:** `subscription.pending/halted/charged/cancelled/paused/resumed` are mapped.
-  `payment.failed` and `subscription.activated` are acknowledged and logged as unsupported.
+  `subscription.activated` is mapped too; `payment.failed` is acknowledged and logged as unsupported.
   Whether real `subscription.pending` payloads carry the failure reason is unverified until a
   capture exists.
-- **Scheduling:** a decision to wait (quiet hours, cooldown) is never revisited later; there is
-  no scheduler or retry worker.
+- **Scheduling:** waits caused by quiet hours, the cooldown or a platform retry are stored and
+  looked at again by an in-process timer (once a minute). It runs only in production mode,
+  because demo fixtures are dated in the past. There is no separate worker.
+- **Failure remedies:** all 50 reasons in Razorpay's recurring card list are mapped, but the
+  remedy chosen for each is this project's judgement, not Razorpay's. E-mandate and UPI
+  reasons outside that list still go to the merchant as unknown.
+- **Restarted billing:** a charge within 24 hours of `subscription.activated` or `resumed` is
+  counted as paying the failed invoice; a later one is not. The 24 hours is an assumption
+  until real captures exist.
 - **Operations:** single process, local SQLite (Node's built-in SQLite still prints an
   experimental warning), no migrations, backups, retention policy, rate limiting or
   multi-tenant isolation. `.env` is not a secret manager. The hosted demo (if deployed) is

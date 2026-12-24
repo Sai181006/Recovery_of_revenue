@@ -44,4 +44,4 @@ Runtime modes are exactly `demo`, `development`, and `production`. Host, port, S
 
 Application failures use stable `AppError` codes. One HTTP mapper owns status and safe response text, so internal exception messages are never serialized. Error bodies are `{ error, code, message }` with machine-readable codes.
 
-SQLite is local and single-process. Every event is processed in one SQLite transaction (`RecoveryRepository.transaction`), so a failure leaves nothing behind and a redelivery reprocesses cleanly. There is deliberately no PostgreSQL, queue, worker or real messaging provider; see `docs/LIMITATIONS.md`.
+SQLite is local and single-process. Every event is processed in one SQLite transaction (`RecoveryRepository.transaction`), so a failure leaves nothing behind and a redelivery reprocesses cleanly. Waiting cases are stored in a `wakeups` table and re-decided by a timer in the same process, through the same policy. There is deliberately no PostgreSQL, queue, separate worker or real messaging provider; see `docs/LIMITATIONS.md`.
