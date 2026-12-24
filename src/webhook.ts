@@ -38,9 +38,17 @@ const supported = new Set([
   'subscription.cancelled',
   'subscription.paused',
   'subscription.resumed',
+  'subscription.activated',
 ]);
 const sensitive =
   /(card|cvv|pin|pan|token|secret|signature|authorization|email|phone|contact|vpa|bank_account)/i;
+/** Keys that hold people's details or free text, matched whole so `plan_name` is kept. */
+const personal =
+  /^(name|customer_name|mobile|notes|address|billing_address|shipping_address|customer_details|ip)$/i;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const PHONE = /(?<![A-Za-z0-9_])\+?\d[\d\s-]{8,}\d(?![A-Za-z0-9_])/g;
+const redactText = (value: string) =>
+  value.replace(EMAIL, '[REDACTED_EMAIL]').replace(PHONE, '[REDACTED_PHONE]');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 24);
 
 export function verifySignature(
@@ -54,12 +62,13 @@ export function verifySignature(
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 export function redact(value: unknown): unknown {
+  if (typeof value === 'string') return redactText(value);
   if (Array.isArray(value)) return value.map(redact);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, item]) => [
       key,
-      sensitive.test(key) ? '[REDACTED]' : redact(item),
+      sensitive.test(key) || personal.test(key) ? '[REDACTED]' : redact(item),
     ]),
   );
 }
@@ -105,7 +114,7 @@ export function mapRazorpayEvent(
   const paymentId = optionalText(payment.id);
   const rawFailure = {
     ...(code ? { code } : {}),
-    ...(description ? { description } : {}),
+    ...(description ? { description: redactText(description) } : {}),
     ...(source ? { source } : {}),
     ...(step ? { step } : {}),
     ...(reason ? { reason } : {}),
@@ -130,7 +139,8 @@ export function mapRazorpayEvent(
     identityConsistent: true,
     trustedUpdateLinkAvailable: context.trustedUpdateLinkAvailable,
   };
-  if (Object.values(rawFailure).some((value) => value !== undefined)) event.rawFailure = rawFailure;
+  // A payment id alone says nothing about why it failed.
+  if (code || description || reason) event.rawFailure = rawFailure;
   return event;
 }
 export class WebhookProcessor {

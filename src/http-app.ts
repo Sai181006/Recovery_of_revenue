@@ -130,13 +130,17 @@ export function createHttpApp(options: HttpAppOptions) {
         );
         return;
       }
-      const control = pathname.match(/^\/cases\/([^/]+)\/(suppress|override)$/);
+      const control = pathname.match(/^\/cases\/([^/]+)\/(suppress|allow-contact|override)$/);
       if (req.method === 'POST' && control) {
         checkWrite(req, access);
         const caseId = decodeURIComponent(control[1]!);
         const role = header(req, 'x-merchant-role') as MerchantRole;
         if (control[2] === 'suppress') {
           json(res, 200, application.experience.suppress(caseId, role));
+          return;
+        }
+        if (control[2] === 'allow-contact') {
+          json(res, 200, application.experience.allowContact(caseId, role));
           return;
         }
         const body = JSON.parse((await rawBody(req)).toString('utf8')) as {

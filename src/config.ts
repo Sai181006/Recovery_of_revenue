@@ -1,4 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
+import { defaultPolicy } from './default-policy.ts';
 import { AppError } from './errors.ts';
 import type { WebhookContext } from './webhook.ts';
 
@@ -17,6 +18,7 @@ export type RuntimeConfig = {
   webhookContext: WebhookContext;
   readOnly: boolean;
   adminToken?: string | undefined;
+  timezone: string;
   publicBaseUrl?: string | undefined;
   modelProvider?: string | undefined;
   modelName?: string | undefined;
@@ -54,6 +56,12 @@ export function parseRuntimeConfig(
   if (webhookEnabled && !webhookSecret) {
     issues.push('RAZORPAY_WEBHOOK_SECRET is required when WEBHOOK_ENABLED=true');
   }
+  const timezone = present(environment.POLICY_TIMEZONE) ?? defaultPolicy.timezone;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: timezone });
+  } catch {
+    issues.push('POLICY_TIMEZONE must be an IANA time zone such as Asia/Kolkata');
+  }
   if (issues.length) throw new AppError('CONFIG_INVALID', 'Invalid runtime configuration.', issues);
   return {
     mode,
@@ -61,6 +69,7 @@ export function parseRuntimeConfig(
     port,
     dataPath,
     publicDir,
+    timezone,
     seedFixtures: mode !== 'production',
     webhookEnabled,
     webhookSecret,

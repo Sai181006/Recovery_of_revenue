@@ -6,7 +6,15 @@ export class Store implements RecoveryRepository {
   constructor(path = ':memory:') {
     this.db = new DatabaseSync(path);
     this.db.exec(
-      `PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS webhook_receipts(seq INTEGER PRIMARY KEY AUTOINCREMENT,receipt_id TEXT UNIQUE NOT NULL,event_id TEXT NOT NULL,received_at TEXT NOT NULL,verification TEXT NOT NULL,processing_status TEXT NOT NULL,redacted_payload TEXT NOT NULL,error TEXT); CREATE TABLE IF NOT EXISTS inbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL,received_at TEXT NOT NULL,payload TEXT NOT NULL,duplicate INTEGER NOT NULL DEFAULT 0); CREATE UNIQUE INDEX IF NOT EXISTS one_original ON inbox(event_id) WHERE duplicate=0; CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,event_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,dispatch_key TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,action TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outcomes(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL);`,
+      `PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS webhook_receipts(seq INTEGER PRIMARY KEY AUTOINCREMENT,receipt_id TEXT UNIQUE NOT NULL,event_id TEXT NOT NULL,received_at TEXT NOT NULL,verification TEXT NOT NULL,processing_status TEXT NOT NULL,redacted_payload TEXT NOT NULL,error TEXT); CREATE TABLE IF NOT EXISTS inbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL,received_at TEXT NOT NULL,payload TEXT NOT NULL,duplicate INTEGER NOT NULL DEFAULT 0); CREATE UNIQUE INDEX IF NOT EXISTS one_original ON inbox(event_id) WHERE duplicate=0; CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,event_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,dispatch_key TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,action TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outcomes(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS suppressions(case_id TEXT PRIMARY KEY,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS wakeups(case_id TEXT PRIMARY KEY,wake_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS wakeups_due ON wakeups(wake_at);
+CREATE INDEX IF NOT EXISTS inbox_event ON inbox(event_id);
+CREATE INDEX IF NOT EXISTS decisions_case ON decisions(case_id);
+CREATE INDEX IF NOT EXISTS audit_case ON audit(case_id);
+CREATE INDEX IF NOT EXISTS outbox_case ON outbox(case_id);
+CREATE INDEX IF NOT EXISTS outcomes_case ON outcomes(case_id);`,
     );
   }
   private depth = 0;
@@ -41,6 +49,34 @@ export class Store implements RecoveryRepository {
     const r = this.db.prepare('SELECT data FROM cases WHERE id=?').get(id) as
       { data: string } | undefined;
     return r ? (JSON.parse(r.data) as RecoveryCase) : undefined;
+  }
+  getEvent(eventId: string) {
+    const r = this.db
+      .prepare('SELECT payload FROM inbox WHERE event_id=? AND duplicate=0')
+      .get(eventId) as { payload: string } | undefined;
+    return r ? (JSON.parse(r.payload) as RecoveryEvent) : undefined;
+  }
+  suppress(caseId: string, at: string) {
+    this.db.prepare('INSERT OR IGNORE INTO suppressions VALUES(?,?)').run(caseId, at);
+  }
+  allowContact(caseId: string) {
+    this.db.prepare('DELETE FROM suppressions WHERE case_id=?').run(caseId);
+  }
+  isSuppressed(caseId: string) {
+    return this.db.prepare('SELECT 1 FROM suppressions WHERE case_id=?').get(caseId) !== undefined;
+  }
+  scheduleWakeup(caseId: string, wakeAt: string) {
+    this.db.prepare('INSERT OR REPLACE INTO wakeups VALUES(?,?)').run(caseId, wakeAt);
+  }
+  clearWakeup(caseId: string) {
+    this.db.prepare('DELETE FROM wakeups WHERE case_id=?').run(caseId);
+  }
+  dueWakeups(now: string, limit: number) {
+    return this.db
+      .prepare(
+        'SELECT case_id AS caseId,wake_at AS wakeAt FROM wakeups WHERE wake_at<=? ORDER BY wake_at LIMIT ?',
+      )
+      .all(now, limit) as Array<{ caseId: string; wakeAt: string }>;
   }
   listCases() {
     return (
@@ -111,12 +147,12 @@ export class Store implements RecoveryRepository {
       .prepare('UPDATE webhook_receipts SET processing_status=?,error=? WHERE receipt_id=?')
       .run(status, error ?? null, id);
   }
-  webhookReceipts() {
+  webhookReceipts(limit = 200) {
     return this.db
       .prepare(
-        'SELECT receipt_id,event_id,received_at,verification,processing_status,redacted_payload,error FROM webhook_receipts ORDER BY seq',
+        'SELECT receipt_id,event_id,received_at,verification,processing_status,redacted_payload,error FROM (SELECT * FROM webhook_receipts ORDER BY seq DESC LIMIT ?) ORDER BY seq',
       )
-      .all() as WebhookReceipt[];
+      .all(limit) as WebhookReceipt[];
   }
   isDuplicateReceipt(eventId: string) {
     return (

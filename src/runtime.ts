@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createApplication } from './application.ts';
 import type { RuntimeConfig } from './config.ts';
+import { defaultPolicy } from './default-policy.ts';
 import { createHttpApp } from './http-app.ts';
 import { systemClock, type Clock, type Telemetry } from './ports.ts';
 import { seedDemoFixtures } from './seeding.ts';
@@ -21,6 +22,7 @@ export function createRuntime(config: RuntimeConfig, dependencies: RuntimeDepend
     ...(dependencies.telemetry ? { telemetry: dependencies.telemetry } : {}),
     webhookSecret: config.webhookEnabled ? config.webhookSecret : '',
     webhookContext: config.webhookContext,
+    policy: { ...defaultPolicy, timezone: config.timezone },
   });
   if (config.seedFixtures) seedDemoFixtures(application);
   const server = createHttpApp({
@@ -41,6 +43,16 @@ export function createRuntime(config: RuntimeConfig, dependencies: RuntimeDepend
       modelApiKey: config.modelApiKey,
     },
   });
+  const clock = dependencies.clock ?? systemClock;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const tick = () => {
+    try {
+      application.pipeline.runDueWakeups(clock.now());
+    } catch {
+      // Rolled back, so the wakeup is still stored and the next tick retries it.
+      dependencies.telemetry?.record('scheduler.failed', {});
+    }
+  };
   let shutdownPromise: Promise<void> | undefined;
   return {
     config,
@@ -55,10 +67,17 @@ export function createRuntime(config: RuntimeConfig, dependencies: RuntimeDepend
           resolve();
         });
       });
+      // Fixture data is dated in the past, so only a real deployment runs the scheduler.
+      if (!config.seedFixtures) {
+        tick();
+        timer = setInterval(tick, 60_000);
+        timer.unref();
+      }
       return server.address();
     },
     shutdown() {
       shutdownPromise ??= new Promise<void>((resolve, reject) => {
+        clearInterval(timer);
         const finish = (error?: Error) => {
           application.close();
           if (error) reject(error);

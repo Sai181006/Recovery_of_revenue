@@ -38,6 +38,13 @@ export interface RecoveryRepository {
   ingest(event: RecoveryEvent): boolean;
   getCase(id: string): RecoveryCase | undefined;
   listCases(): RecoveryCase[];
+  getEvent(eventId: string): RecoveryEvent | undefined;
+  suppress(caseId: string, at: string): void;
+  allowContact(caseId: string): void;
+  isSuppressed(caseId: string): boolean;
+  scheduleWakeup(caseId: string, wakeAt: string): void;
+  clearWakeup(caseId: string): void;
+  dueWakeups(now: string, limit: number): Array<{ caseId: string; wakeAt: string }>;
   saveCase(recoveryCase: RecoveryCase): void;
   saveDecision(decision: Decision): void;
   audit(event: AuditEvent): void;
@@ -54,7 +61,8 @@ export interface RecoveryRepository {
     redactedPayload: unknown;
   }): void;
   updateWebhookReceipt(id: string, status: string, error?: string): void;
-  webhookReceipts(): WebhookReceipt[];
+  /** Newest `limit` receipts, oldest first. */
+  webhookReceipts(limit?: number): WebhookReceipt[];
   isDuplicateReceipt(eventId: string): boolean;
   view(caseId: string): CaseView;
   counts(): { inbox: number; outbox: number };

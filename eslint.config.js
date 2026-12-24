@@ -10,8 +10,10 @@ export default tseslint.config(
       globals: {
         Buffer: 'readonly',
         URL: 'readonly',
+        clearInterval: 'readonly',
         console: 'readonly',
         process: 'readonly',
+        setInterval: 'readonly',
         structuredClone: 'readonly',
       },
     },

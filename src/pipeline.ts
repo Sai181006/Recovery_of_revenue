@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { advise, type Advisor } from './advisor.ts';
 import { preview } from './experience.ts';
 import { normalizeFailure } from './normalize.ts';
-import { evaluate, isContact, prohibited, selectAction } from './policy.ts';
+import { evaluate, isContact, nextCheckAt, prohibited, selectAction } from './policy.ts';
 import {
   noopTelemetry,
   repositoryDelivery,
@@ -29,7 +29,12 @@ const rank: Record<string, number> = {
   active: 4,
   cancelled: 5,
 };
-const CLOSED = new Set<CaseState>(['RECOVERED', 'CLOSED_CANCELLED']);
+const CLOSED = new Set<CaseState>(['RECOVERED', 'CLOSED_CANCELLED', 'CLOSED_UNPAID']);
+/**
+ * A charge this soon after billing restarts is taken as the payment that restarted it.
+ * A later one is the next cycle: Razorpay does not charge invoices already generated.
+ */
+const REACTIVATION_SETTLE_MS = 24 * 3_600_000;
 /** Subscription states that indicate a failure (or unverifiable input) worth a case. */
 const OPENS_CASE = new Set<string>(['pending', 'halted', 'unknown']);
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 20);
@@ -84,12 +89,19 @@ export class Pipeline {
     const newer = !old || new Date(e.occurredAt) > new Date(old.stateOccurredAt);
     // A strictly newer failure after a recovery is a new billing-cycle failure:
     // it opens a fresh episode instead of being discarded as a regression.
-    const reopening = old?.state === 'RECOVERED' && newer && OPENS_CASE.has(nextSub);
+    const reopening = Boolean(
+      old &&
+      newer &&
+      OPENS_CASE.has(nextSub) &&
+      (old.state === 'RECOVERED' || old.state === 'CLOSED_UNPAID' || old.reactivatedAt),
+    );
     const stale = Boolean(
       old &&
       !reopening &&
       (new Date(e.occurredAt) < new Date(old.stateOccurredAt) ||
-        (rank[nextSub] ?? 0) < (rank[old.subscriptionState] ?? 0) ||
+        old.state === 'CLOSED_CANCELLED' ||
+        // Razorpay timestamps have one-second precision, so rank only breaks ties.
+        (!newer && (rank[nextSub] ?? 0) < (rank[old.subscriptionState] ?? 0)) ||
         (old.state === 'SUPPRESSED' && !['active', 'cancelled'].includes(nextSub))),
     );
     let c: RecoveryCase;
@@ -106,7 +118,22 @@ export class Pipeline {
         : reopening
           ? undefined
           : old?.failure;
-      const state = this.caseState(e, nextSub, failure?.contradictory ?? false);
+      const restarted = e.type === 'subscription.activated' || e.type === 'subscription.resumed';
+      const reactivatedAt = restarted
+        ? (old?.reactivatedAt ?? e.occurredAt)
+        : reopening
+          ? undefined
+          : old?.reactivatedAt;
+      const paidNextCycleOnly =
+        e.type === 'subscription.charged' &&
+        reactivatedAt !== undefined &&
+        Date.parse(e.occurredAt) - Date.parse(reactivatedAt) > REACTIVATION_SETTLE_MS;
+      const state =
+        restarted && old
+          ? old.state
+          : paidNextCycleOnly
+            ? 'CLOSED_UNPAID'
+            : this.caseState(e, nextSub, failure?.contradictory ?? false);
       const episode = (old?.episode ?? 1) + (reopening ? 1 : 0);
       if (reopening) this.addAudit(caseId, e, 'EPISODE_OPENED', { episode });
       c = {
@@ -125,14 +152,53 @@ export class Pipeline {
         episode,
         ...(old?.lastContactAt ? { lastContactAt: old.lastContactAt } : {}),
         ...(failure ? { failure } : {}),
+        ...(reactivatedAt ? { reactivatedAt } : {}),
+        ...(old?.escalatedReason && !reopening ? { escalatedReason: old.escalatedReason } : {}),
       };
       this.store.saveCase(c);
       this.addAudit(caseId, e, 'PROJECTION_UPDATED', { state });
     }
+    return this.decide(c, e, now, { stale, wasRecovered: old?.state === 'RECOVERED' });
+  }
+  /**
+   * Looks again at cases whose wait is over. Each one goes through the same policy as a
+   * new event, so consent, caps, quiet hours and suppression are all checked afresh.
+   */
+  runDueWakeups(now: string, limit = 100): number {
+    let ran = 0;
+    for (const due of this.store.dueWakeups(now, limit))
+      this.store.transaction(() => {
+        const c = this.store.getCase(due.caseId);
+        const source = c && this.store.getEvent(c.latestEventId);
+        this.store.clearWakeup(due.caseId);
+        if (!c || !source) return;
+        const e = { ...source, eventId: `wake:${due.caseId}:${due.wakeAt}`, receivedAt: now };
+        this.addAudit(c.id, e, 'WAKEUP_RUN', { dueAt: due.wakeAt });
+        this.decide(c, e, now, { stale: false, wasRecovered: c.state === 'RECOVERED' });
+        ran++;
+      });
+    return ran;
+  }
+  private decide(
+    c: RecoveryCase,
+    event: RecoveryEvent,
+    now: string,
+    context: { stale: boolean; wasRecovered: boolean },
+  ): CaseView {
+    const caseId = c.id;
+    const { stale } = context;
+    // An opt-out outlives the billing cycle it was made in.
+    const e = this.store.isSuppressed(caseId) ? { ...event, suppressed: true } : event;
     let result = evaluate(c, e, this.policy, now);
     // A stale event changes nothing, so it must not trigger new outward actions.
     if (stale && result.eligible.some((a) => a !== 'WAIT' && a !== 'SUPPRESS'))
       result = { eligible: ['WAIT'], reasons: ['STALE_EVENT_NO_NEW_ACTION'] };
+    // One alert per reason per episode: Razorpay repeats the event on every retry.
+    if (
+      selectAction(result.eligible) === 'ESCALATE_TO_MERCHANT' &&
+      c.escalatedReason === result.reasons[0]
+    )
+      result = { eligible: ['WAIT'], reasons: ['ALREADY_ESCALATED'] };
     const fallback = selectAction(result.eligible),
       advisory = advise(c, result.eligible, this.policy, fallback, this.advisor),
       selected = advisory.selectedAction;
@@ -176,19 +242,33 @@ export class Pipeline {
       if (isContact(selected)) {
         c = { ...c, contactCount: c.contactCount + 1, lastContactAt: now };
         this.store.saveCase(c);
+      } else if (result.reasons[0]) {
+        c = { ...c, escalatedReason: result.reasons[0] };
+        this.store.saveCase(c);
       }
       this.addAudit(caseId, e, 'OUTBOX_ENQUEUED', { selected });
+    }
+    if (!stale) {
+      this.store.clearWakeup(caseId);
+      const wakeAt =
+        selected === 'WAIT' ? nextCheckAt(c, e, this.policy, now, result.reasons) : undefined;
+      if (wakeAt) {
+        this.store.scheduleWakeup(caseId, wakeAt);
+        this.addAudit(caseId, e, 'WAKEUP_SCHEDULED', { wakeAt, reason: result.reasons[0] });
+      }
     }
     const status: Outcome['status'] =
       c.state === 'RECOVERED'
         ? 'RECOVERED'
         : c.state === 'CLOSED_CANCELLED'
           ? 'CANCELLED'
-          : selected === 'SUPPRESS'
-            ? 'SUPPRESSED'
-            : 'OPEN';
+          : c.state === 'CLOSED_UNPAID'
+            ? 'UNPAID'
+            : selected === 'SUPPRESS'
+              ? 'SUPPRESSED'
+              : 'OPEN';
     // Credit an amount only on the event that moves an open case to RECOVERED.
-    const recoveredNow = status === 'RECOVERED' && !stale && old?.state !== 'RECOVERED';
+    const recoveredNow = status === 'RECOVERED' && !stale && !context.wasRecovered;
     const o: Outcome = {
       id: `outcome_${hash(e.eventId)}`,
       caseId,
@@ -216,6 +296,7 @@ export class Pipeline {
         'subscription.cancelled': 'cancelled',
         'subscription.paused': 'paused',
         'subscription.resumed': 'active',
+        'subscription.activated': 'active',
         invalid: 'unknown',
       } as const
     )[e.type];

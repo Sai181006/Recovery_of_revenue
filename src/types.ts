@@ -10,7 +10,14 @@ export type Action = (typeof ACTIONS)[number];
 export type SubscriptionState =
   'unknown' | 'pending' | 'active' | 'halted' | 'cancelled' | 'paused';
 export type CaseState =
-  'OPEN_PENDING' | 'OPEN_HALTED' | 'RECOVERED' | 'CLOSED_CANCELLED' | 'SUPPRESSED' | 'AMBIGUOUS';
+  | 'OPEN_PENDING'
+  | 'OPEN_HALTED'
+  | 'RECOVERED'
+  | 'CLOSED_CANCELLED'
+  /** Billing restarted, but the failed charge itself was never paid. */
+  | 'CLOSED_UNPAID'
+  | 'SUPPRESSED'
+  | 'AMBIGUOUS';
 export type RawFailure = {
   code?: string;
   description?: string;
@@ -33,6 +40,7 @@ export type RecoveryEvent = {
     | 'subscription.cancelled'
     | 'subscription.paused'
     | 'subscription.resumed'
+    | 'subscription.activated'
     | 'invalid';
   occurredAt: string;
   receivedAt: string;
@@ -87,6 +95,10 @@ export type RecoveryCase = {
   latestEventId: string;
   /** Increments each time a new failure reopens a previously recovered case. */
   episode?: number;
+  /** When billing restarted without a payment (activated or resumed). */
+  reactivatedAt?: string;
+  /** Reason already escalated in this episode, so retries do not alert the merchant again. */
+  escalatedReason?: string;
   failure?: NormalizedFailure;
 };
 export type Decision = {
@@ -126,6 +138,9 @@ export type AuditEvent = {
     | 'OUTBOX_ENQUEUED'
     | 'OUTCOME_RECORDED'
     | 'CASE_SUPPRESSED'
+    | 'CONTACT_ALLOWED'
+    | 'WAKEUP_SCHEDULED'
+    | 'WAKEUP_RUN'
     | 'OVERRIDE_RECORDED'
     | 'DELIVERY_UPDATED';
   detail: Record<string, unknown>;
@@ -134,7 +149,7 @@ export type Outcome = {
   id: string;
   caseId: string;
   eventId: string;
-  status: 'OPEN' | 'RECOVERED' | 'CANCELLED' | 'SUPPRESSED';
+  status: 'OPEN' | 'RECOVERED' | 'CANCELLED' | 'UNPAID' | 'SUPPRESSED';
   occurredAt: string;
   recoveredAmountMinor?: number;
   attribution: 'none' | 'platform_or_spontaneous';

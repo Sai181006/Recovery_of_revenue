@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { defaultPolicy } from './default-policy.ts';
 import { AppError } from './errors.ts';
+import { evaluate } from './policy.ts';
 import {
   noopTelemetry,
   repositoryDelivery,
@@ -10,7 +12,7 @@ import {
   type RecoveryRepository,
   type Telemetry,
 } from './ports.ts';
-import type { Action, AuditEvent } from './types.ts';
+import type { Action, AuditEvent, Policy } from './types.ts';
 export type MerchantRole = 'merchant_operator' | 'merchant_admin';
 export type RecoveryDestination = { mode: 'simulated' } | { mode: 'trusted_url'; url: string };
 export type MessagePreview = {
@@ -74,16 +76,19 @@ export class MerchantExperience {
   readonly clock: Clock;
   readonly delivery: DeliveryExecutor;
   readonly telemetry: Telemetry;
+  readonly policy: Policy;
   constructor(
     store: RecoveryRepository,
     clock = systemClock,
     delivery = repositoryDelivery(store),
     telemetry = noopTelemetry,
+    policy = defaultPolicy,
   ) {
     this.store = store;
     this.clock = clock;
     this.delivery = delivery;
     this.telemetry = telemetry;
+    this.policy = policy;
   }
   queue() {
     return this.store.listCases().map((c) => ({
@@ -101,11 +106,36 @@ export class MerchantExperience {
         throw new AppError('FORBIDDEN', 'forbidden');
       const c = this.store.getCase(caseId);
       if (!c) throw new AppError('NOT_FOUND', 'case not found');
-      if (c.state === 'RECOVERED' || c.state === 'CLOSED_CANCELLED')
+      if (['RECOVERED', 'CLOSED_CANCELLED', 'CLOSED_UNPAID'].includes(c.state))
         throw new AppError('CONFLICT', 'case terminal');
       if (c.state !== 'SUPPRESSED') this.store.saveCase({ ...c, state: 'SUPPRESSED' });
+      this.store.suppress(caseId, at);
+      this.store.clearWakeup(caseId);
       this.audit(caseId, c.latestEventId, at, 'CASE_SUPPRESSED', { role });
       this.telemetry.record('case.suppressed', { caseId, role });
+      return this.store.view(caseId) as ExistingCaseView;
+    });
+  }
+  /** Undoes suppress(). Contact still needs consent and every other policy check. */
+  allowContact(caseId: string, role: MerchantRole, at = this.clock.now()) {
+    return this.store.transaction(() => {
+      if (role !== 'merchant_admin') throw new AppError('FORBIDDEN', 'forbidden');
+      const c = this.store.getCase(caseId);
+      if (!c) throw new AppError('NOT_FOUND', 'case not found');
+      if (!this.store.isSuppressed(caseId)) throw new AppError('CONFLICT', 'not suppressed');
+      this.store.allowContact(caseId);
+      if (c.state === 'SUPPRESSED')
+        this.store.saveCase({
+          ...c,
+          state:
+            c.subscriptionState === 'pending'
+              ? 'OPEN_PENDING'
+              : c.subscriptionState === 'halted'
+                ? 'OPEN_HALTED'
+                : 'AMBIGUOUS',
+        });
+      this.audit(caseId, c.latestEventId, at, 'CONTACT_ALLOWED', { role, at });
+      this.telemetry.record('case.contact_allowed', { caseId, role });
       return this.store.view(caseId) as ExistingCaseView;
     });
   }
@@ -114,12 +144,26 @@ export class MerchantExperience {
       if (role !== 'merchant_admin') throw new AppError('FORBIDDEN', 'forbidden');
       const view = this.store.view(caseId);
       if (!view.case) throw new AppError('NOT_FOUND', 'case not found');
-      if (['RECOVERED', 'CLOSED_CANCELLED', 'SUPPRESSED'].includes(view.case.state))
+      if (
+        ['RECOVERED', 'CLOSED_CANCELLED', 'CLOSED_UNPAID', 'SUPPRESSED'].includes(view.case.state)
+      )
         throw new AppError('CONFLICT', 'case terminal');
       const latest = view.decisions.at(-1);
       if (!latest?.eligibleActions.includes(action))
         throw new AppError('CONFLICT', 'action not eligible');
       const key = `override:${caseId}:${latest.id}:${action}`;
+      if (view.outbox.some((item) => item.dispatch_key === key)) return view as ExistingCaseView;
+      if (contactActions.includes(action)) {
+        // The latest decision may be hours old, so check the rules as they stand now.
+        const event = this.store.getEvent(view.case.latestEventId);
+        if (!event || !evaluate(view.case, event, this.policy, at).eligible.includes(action))
+          throw new AppError('CONFLICT', 'contact limits block this now');
+        this.store.saveCase({
+          ...view.case,
+          contactCount: view.case.contactCount + 1,
+          lastContactAt: at,
+        });
+      }
       if (contactActions.includes(action)) {
         const message = preview(action);
         this.delivery.enqueue({
