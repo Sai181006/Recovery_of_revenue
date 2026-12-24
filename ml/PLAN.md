@@ -19,13 +19,13 @@ The model never chooses an action. It turns a message into facts, and Relay's ru
 
 ## Models
 
-| Step | Model                                                      | Why                                                                                                              |
-| ---- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 1    | Keyword rules                                              | The baseline to beat, free and instant                                                                           |
-| 2    | Character TF-IDF and logistic regression                   | Handles Hinglish spelling, trains in seconds                                                                     |
-| 3    | Fine-tuned `l3cube-pune/hing-roberta-mixed`                | Pretrained on Hinglish in both scripts; did best in published Hinglish comparisons. Check its licence before use |
-| 4    | One small LLM, one prompt, structured output               | The expensive comparison                                                                                         |
-| 5    | Cascade: step 3 if confident, step 4 if not, then a person | The design likely to ship                                                                                        |
+| Step | Model                                                      | Why                                                                                                         |
+| ---- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1    | Keyword rules                                              | The baseline to beat, free and instant                                                                      |
+| 2    | Character TF-IDF and logistic regression                   | Handles Hinglish spelling, trains in seconds                                                                |
+| 3    | Fine-tuned `l3cube-pune/hing-roberta-mixed`                | Pretrained on Hinglish in both scripts; did best in published Hinglish comparisons. CC BY 4.0, so credit it |
+| 4    | One small LLM, one prompt, structured output               | The expensive comparison                                                                                    |
+| 5    | Cascade: step 3 if confident, step 4 if not, then a person | The design likely to ship                                                                                   |
 
 Not included: retry-timing models and bandits (only simulated outcomes exist, so a result would
 be circular), and a fraud graph (a different project).

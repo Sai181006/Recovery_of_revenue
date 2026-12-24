@@ -84,17 +84,22 @@ def score(gold: list[Sentence], predicted: list[list[int]]) -> dict[str, float]:
         tp, fp, fn = tp + len(g & p), fp + len(p - g), fn + len(g - p)
         right += g == p
     return {
-        "precision": round(tp / (tp + fp), 4),
-        "recall": round(tp / (tp + fn), 4),
-        "span_f1": round(2 * tp / (2 * tp + fp + fn), 4),
+        "precision": round(tp / (tp + fp), 4) if tp + fp else 0.0,
+        "recall": round(tp / (tp + fn), 4) if tp + fn else 0.0,
+        "span_f1": round(2 * tp / (2 * tp + fp + fn), 4) if tp + fp + fn else 0.0,
         "sentences_fully_right": round(right / len(gold), 4),
     }
 
 
+def without_seen(test: list[Sentence], train: list[Sentence]) -> list[Sentence]:
+    """Drop test sentences that also appear in training."""
+    seen = {" ".join(words).lower() for words, _ in train}
+    return [s for s in test if " ".join(s[0]).lower() not in seen]
+
+
 def run(folder: Path) -> dict:
     train, dev, test = (load(folder, s) for s in ("train", "validation", "test"))
-    seen = {" ".join(w).lower() for w, _ in train}
-    unseen = [s for s in test if " ".join(s[0]).lower() not in seen]
+    unseen = without_seen(test, train)
     x = [features(w, i) for w, _ in train for i in range(len(w))]
     y = np.array([m for _, marks in train for m in marks])
     best = None

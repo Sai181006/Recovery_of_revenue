@@ -35,6 +35,9 @@ jobs:
           cache: pip
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r requirements.txt
+      # CPU build: the training code is checked with a tiny random model.
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements-train.txt
       - run: python -m pytest -q
 
   docker:

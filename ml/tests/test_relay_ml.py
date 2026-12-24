@@ -91,6 +91,7 @@ def test_date_marks_are_read_from_nested_parses():
     assert marks == [0, 1, 1, 0]
     assert spans(marks) == {(1, 3)}
     assert score([(words, marks)], [[0, 1, 0, 0]])["span_f1"] == 0  # half a date is wrong
+    assert score([(words, marks)], [[0, 0, 0, 0]])["precision"] == 0  # no date found at all
 
 
 def test_uncertainty_treats_a_writer_as_one_unit():

@@ -11,14 +11,15 @@ python -m pytest -q
 
 ## Status
 
-| Part                                                 | State                                  |
-| ---------------------------------------------------- | -------------------------------------- |
-| Labels, file format, leak checks, metrics            | Done                                   |
-| Keyword and TF-IDF baselines                         | Code done, not scored: no dev data yet |
-| Hinglish date finding on public human-annotated data | Done, results below                    |
-| Messages written and labelled by other people        | Not started                            |
-| Fine-tuned model, LLM, cascade, attack test          | Not started                            |
-| Connection to Relay                                  | Not started                            |
+| Part                                                   | State                                  |
+| ------------------------------------------------------ | -------------------------------------- |
+| Labels, file format, leak checks, metrics              | Done                                   |
+| Keyword and TF-IDF baselines                           | Code done, not scored: no dev data yet |
+| Hinglish date finding on public human-annotated data   | Done, results below                    |
+| Messages written and labelled by other people          | Not started                            |
+| Fine-tuned model on date finding                       | Code tested, real run needs a GPU      |
+| Fine-tuned model on replies, LLM, cascade, attack test | Not started                            |
+| Connection to Relay                                    | Not started                            |
 
 ## Result: finding dates in Hinglish
 
@@ -36,3 +37,11 @@ These are voice-assistant requests such as setting alarms, not payment replies. 
 a simple one, so the gap says little about better rules. The fine-tuned model has to beat 0.563.
 
 Reproduce with the two commands at the top of `relay_ml/date_spans.py`.
+
+## Next: the fine-tuned model
+
+Open [`train_dates.ipynb`](https://colab.research.google.com/github/Sai181006/Recovery_of_revenue/blob/encoder-training/ml/notebooks/train_dates.ipynb)
+in Colab, choose a GPU runtime and run every cell. It trains
+[HingRoBERTa-mixed](https://huggingface.co/l3cube-pune/hing-roberta-mixed) (CC BY 4.0, Nayak and
+Joshi, 2022) three times with different seeds. The epoch is chosen on dev. Report the mean and
+range of the three test scores, not the best one, and do not change settings after seeing them.
