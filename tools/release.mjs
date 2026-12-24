@@ -8,7 +8,15 @@ const required = [
   'reports/evaluation-v1.json',
 ];
 // .env is git-ignored and expected to hold real local secrets, so it is not scanned.
-const ignored = new Set(['.git', '.npm-cache', 'node_modules', 'data', '.env', '.venv', 'downloads']);
+const ignored = new Set([
+  '.git',
+  '.npm-cache',
+  'node_modules',
+  'data',
+  '.env',
+  '.venv',
+  'downloads',
+]);
 const files = walk('.').filter(
   (path) => !path.startsWith('reports/') || path.endsWith('evaluation-v1.json'),
 );
