@@ -44,6 +44,10 @@ cloudflared tunnel --url http://localhost:3001
 
 It prints an `https://<random>.trycloudflare.com` URL. Keep that window open.
 
+Razorpay refuses some tunnel domains, including `ngrok.io`, `loca.lt` and `webhook.site`
+(<https://razorpay.com/docs/webhooks/validate-test>). If it refuses this one too, its docs
+suggest [zrok](https://netfoundry.io/docs/zrok/get-started/).
+
 ### 3. Webhook in the Razorpay test dashboard
 
 1. **Account & Settings → Webhooks → Add New Webhook.**
@@ -61,6 +65,8 @@ It prints an `https://<random>.trycloudflare.com` URL. Keep that window open.
    `subscription.activated`, `subscription.cancelled`, `payment.failed` (add others if you
    are curious; they are reported as "extra").
 
+5. If it asks for an OTP, the test-mode OTP is `754081`.
+
 ### 4. Start the capture server
 
 ```powershell
@@ -77,13 +83,12 @@ describe the flow. At the time of writing:
 1. **Subscriptions → Plans → Create Plan** (e.g. monthly, ₹499).
 2. **Subscriptions → Create Subscription** on that plan, then open its link and complete the
    authentication payment with a Razorpay **test card** from their docs.
-3. On the subscription page, use **Charge this now**. Test mode asks whether the charge should
-   **succeed or fail**:
-   - choose **failure** → subscription goes `pending` → `subscription.pending` webhook
-   - fail it repeatedly (the docs say 4 failures in a row) → `subscription.halted`
-   - choose **success** → `subscription.charged` (and `subscription.activated` when it leaves
-     `pending`/`halted`)
-4. Optionally cancel the subscription → `subscription.cancelled`.
+   This sends `subscription.activated` and `subscription.charged`.
+3. On the subscription page, use **Charge this now**, in this order:
+   - **Charge as Failure** once: `subscription.pending`
+   - **Charge as Success** once: `subscription.charged` and `subscription.activated`
+   - **Charge as Failure** four times in a row: `subscription.halted`
+4. Cancel the subscription: `subscription.cancelled`.
 
 If the dashboard differs from this description, follow Razorpay's current docs and tell me
 what you saw; I will update this guide.
@@ -114,5 +119,4 @@ webhook (its URL is a temporary tunnel). Optionally regenerate the test webhook 
 - Test-mode payloads can differ from live mode. Captures prove the parser and safety rules
   handle **real Razorpay test-mode** events, not production traffic.
 - Customer messaging, payment links and merchant authentication remain simulated.
-- `payment.failed` and `subscription.activated` are currently acknowledged as `UNSUPPORTED`
-  (logged, no case change). Once real payloads exist, mapping them is a small, testable change.
+- `payment.failed` is acknowledged and logged as `UNSUPPORTED`, with no case change.
