@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Sai181006/Recovery_of_revenue/actions/workflows/ci.yml/badge.svg)](https://github.com/Sai181006/Recovery_of_revenue/actions/workflows/ci.yml)
 
-> **Live demo:** not deployed yet — config is ready in `render.yaml`, steps in [docs/DEPLOY.md](docs/DEPLOY.md).
+> **Live demo:** https://revenue-recovery-demo.onrender.com (free hosting: the first load can take a minute while it wakes up). Try the **Reply reader** page.
 > The demo shows **synthetic fixture data only** and is **read-only**. Merchant roles use an `X-Merchant-Role` header, which is **not real authentication**.
 
 When a recurring Razorpay payment fails, Relay decides the next step — wait, remind the customer, ask them to update their payment method, or escalate to the merchant — and records why.

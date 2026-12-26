@@ -62,6 +62,6 @@ processed no real money.
   until real captures exist.
 - **Operations:** single process, local SQLite (Node's built-in SQLite still prints an
   experimental warning), no migrations, backups, retention policy, rate limiting or
-  multi-tenant isolation. `.env` is not a secret manager. The hosted demo (if deployed) is
+  multi-tenant isolation. `.env` is not a secret manager. The hosted demo is
   read-only synthetic data on a free tier that sleeps when idle.
 - **Compliance:** no privacy, PCI or RBI review has been done.

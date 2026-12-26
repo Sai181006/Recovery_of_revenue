@@ -1,5 +1,7 @@
 # Deploying the public demo (Render free tier)
 
+Live at <https://revenue-recovery-demo.onrender.com>. The steps below set it up again from scratch.
+
 The hosted demo runs the **seeded `demo` mode on synthetic fixture data, read-only**.
 It holds no Razorpay keys, no webhook secret and no real customer data. It is not a
 production deployment.
@@ -36,8 +38,9 @@ These need your own GitHub and Render logins.
 6. Open the `https://<service-name>.onrender.com` URL. Check:
    - `https://<url>/health` shows `"mode": "demo"` and `"readOnly": true`
    - the dashboard lists cases, and a case detail shows the read-only note instead of buttons
-7. Send me the URL. I will put it at the top of the README with the synthetic-data label.
-   Do not paste any keys or tokens; the demo needs none.
+
+The service does not redeploy by itself when it was created from the public repository URL:
+after a push, use **Manual Deploy → Deploy latest commit**.
 
 ## Free-tier behaviour to expect
 
