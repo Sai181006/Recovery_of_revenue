@@ -1,0 +1,44 @@
+{
+  "model": "l3cube-pune/hing-roberta-mixed",
+  "device": "Tesla T4",
+  "settings": {
+    "epochs": 5,
+    "learning_rate": 2e-05,
+    "batch_size": 16
+  },
+  "test_sentences": 5907,
+  "test_span_f1_mean": 0.7755,
+  "test_span_f1_range": [
+    0.7702,
+    0.7837
+  ],
+  "runs": [
+    {
+      "seed": 1,
+      "dev_span_f1": 0.7973,
+      "precision": 0.773,
+      "recall": 0.7947,
+      "span_f1": 0.7837,
+      "sentences_fully_right": 0.8781,
+      "ms_per_sentence": 1.933
+    },
+    {
+      "seed": 2,
+      "dev_span_f1": 0.7919,
+      "precision": 0.7669,
+      "recall": 0.7736,
+      "span_f1": 0.7702,
+      "sentences_fully_right": 0.8742,
+      "ms_per_sentence": 1.941
+    },
+    {
+      "seed": 3,
+      "dev_span_f1": 0.7926,
+      "precision": 0.7698,
+      "recall": 0.7754,
+      "span_f1": 0.7726,
+      "sentences_fully_right": 0.8769,
+      "ms_per_sentence": 1.948
+    }
+  ]
+}
