@@ -19,7 +19,7 @@ python -m pytest -q
 | Messages written and labelled by other people          | Not started                            |
 | Fine-tuned model on date finding                       | Code tested, real run needs a GPU      |
 | Fine-tuned model on replies, LLM, cascade, attack test | Not started                            |
-| Connection to Relay                                    | Not started                            |
+| Connection to Relay                                    | Keyword and date rules, no model yet   |
 
 ## Result: finding dates in Hinglish
 
@@ -40,7 +40,7 @@ Reproduce with the two commands at the top of `relay_ml/date_spans.py`.
 
 ## Next: the fine-tuned model
 
-Open [`train_dates.ipynb`](https://colab.research.google.com/github/Sai181006/Recovery_of_revenue/blob/encoder-training/ml/notebooks/train_dates.ipynb)
+Open [`train_dates.ipynb`](https://colab.research.google.com/github/Sai181006/Recovery_of_revenue/blob/main/ml/notebooks/train_dates.ipynb)
 in Colab, choose a GPU runtime and run every cell. It trains
 [HingRoBERTa-mixed](https://huggingface.co/l3cube-pune/hing-roberta-mixed) (CC BY 4.0, Nayak and
 Joshi, 2022) three times with different seeds. The epoch is chosen on dev. Report the mean and

@@ -7,6 +7,7 @@ The versioned TypeScript contract in `src/types.ts` is the executable schema. Al
 - **RecoveryCase:** current monotonic subscription projection, case state, point-in-time amount, normalized failure plus raw source fields, contact counters, latest accepted event, and an `episode` counter that increments when a new failure reopens a recovered case.
 - **Decision:** exact eligible and prohibited allowlist partitions, selected action, deterministic reason codes, policy version, and selector version.
 - **AuditEvent:** insert-only (not tamper-proof) event/case/time/kind/detail record for receipt, deduplication, projection, decisions, outbox, and outcomes.
+- **Reply:** a caller-supplied id (a repeat is ignored) and the message. Only the labels, the promised date, the reader version, the step and its reason are kept, as a `REPLY_RECEIVED` audit event; the text is not stored.
 - **Outcome:** event-linked open/recovered/cancelled/suppressed status, optional recovered value, and conservative attribution.
 - **WebhookReceipt:** append-only receipt ID, Razorpay event ID, receipt time, verification status, processing status, recursively redacted payload, and optional failure reason. Verified payloads are redacted and persisted before event mapping; unsigned deliveries keep only their size and a hash.
 

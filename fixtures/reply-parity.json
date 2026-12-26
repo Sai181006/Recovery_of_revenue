@@ -1,0 +1,156 @@
+{
+  "about": "What ml/relay_ml reads from each message. Checked by the Python and the TypeScript tests, so the two readers stay the same. Not an accuracy test.",
+  "today": "2026-02-25",
+  "messages": [
+    {
+      "text": "salary Friday ko aayegi, tab kar dunga",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-27"
+    },
+    {
+      "text": "I'll pay tomorrow evening for sure",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-26"
+    },
+    {
+      "text": "kal tak ho jayega payment",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-26"
+    },
+    {
+      "text": "parso bhar dungi pakka",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-27"
+    },
+    {
+      "text": "2 din baad kar deta hu",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-27"
+    },
+    {
+      "text": "कल शाम तक कर दूंगा",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-26"
+    },
+    {
+      "text": "will pay on the 5th",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-03-05"
+    },
+    {
+      "text": "31 tareekh tak kar dunga",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-03-31"
+    },
+    {
+      "text": "will pay monday or tuesday",
+      "labels": ["promise_to_pay"],
+      "promisedOn": null
+    },
+    {
+      "text": "kar dunga pakka",
+      "labels": ["promise_to_pay"],
+      "promisedOn": null
+    },
+    {
+      "text": "msg mat karo baar baar",
+      "labels": ["opt_out"],
+      "promisedOn": null
+    },
+    {
+      "text": "Please stop sending me these messages",
+      "labels": ["opt_out"],
+      "promisedOn": null
+    },
+    {
+      "text": "मत भेजो",
+      "labels": ["opt_out"],
+      "promisedOn": null
+    },
+    {
+      "text": "already paid yesterday",
+      "labels": ["already_paid"],
+      "promisedOn": null
+    },
+    {
+      "text": "paise cut ho gaya",
+      "labels": ["already_paid"],
+      "promisedOn": null
+    },
+    {
+      "text": "कट गए पैसे",
+      "labels": ["already_paid"],
+      "promisedOn": null
+    },
+    {
+      "text": "this is wrong, i cancelled it",
+      "labels": ["dispute"],
+      "promisedOn": null
+    },
+    {
+      "text": "गलत है",
+      "labels": ["dispute"],
+      "promisedOn": null
+    },
+    {
+      "text": "refund chahiye",
+      "labels": ["dispute"],
+      "promisedOn": null
+    },
+    {
+      "text": "new card add karna hai",
+      "labels": ["new_method"],
+      "promisedOn": null
+    },
+    {
+      "text": "नया कार्ड है",
+      "labels": ["new_method"],
+      "promisedOn": null
+    },
+    {
+      "text": "card change karna hai",
+      "labels": ["new_method"],
+      "promisedOn": null
+    },
+    {
+      "text": "will pay tomorrow but stop messaging me",
+      "labels": ["opt_out", "promise_to_pay"],
+      "promisedOn": "2026-02-26"
+    },
+    {
+      "text": "ok",
+      "labels": [],
+      "promisedOn": null
+    },
+    {
+      "text": "who is this?",
+      "labels": [],
+      "promisedOn": null
+    },
+    {
+      "text": "kalam",
+      "labels": [],
+      "promisedOn": null
+    },
+    {
+      "text": "thursday ko de dungi",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-26"
+    },
+    {
+      "text": "ravivar ko kar denge",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-03-01"
+    },
+    {
+      "text": "day after tomorrow i will pay",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-02-27"
+    },
+    {
+      "text": "I'll pay by the 3rd",
+      "labels": ["promise_to_pay"],
+      "promisedOn": "2026-03-03"
+    }
+  ]
+}

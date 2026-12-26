@@ -154,6 +154,7 @@ export class Pipeline {
         ...(failure ? { failure } : {}),
         ...(reactivatedAt ? { reactivatedAt } : {}),
         ...(old?.escalatedReason && !reopening ? { escalatedReason: old.escalatedReason } : {}),
+        ...(old?.promisedOn && !reopening ? { promisedOn: old.promisedOn } : {}),
       };
       this.store.saveCase(c);
       this.addAudit(caseId, e, 'PROJECTION_UPDATED', { state });

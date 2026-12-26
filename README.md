@@ -65,6 +65,7 @@ flowchart LR
 - **Waits** caused by quiet hours, the cooldown or a platform retry are stored and checked again when they end.
 - **Suppression** set by the merchant lasts across billing cycles until an admin allows contact again.
 - **Restarted billing** (`activated`, `resumed`) is not a recovery. Only a payment is credited.
+- **Customer replies** (English, Hinglish, Hindi) are read into facts by keyword and date rules, and the policy decides what happens. A promise with one clear date holds contact until that day has passed; "stop" always wins; "already paid" never closes a case; anything unclear goes to a person. The message text is not stored.
 - **Consent** gates customer contact only; merchant escalation (e.g. a halted subscription) does not need it.
 - More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMAS.md](docs/SCHEMAS.md).
 
@@ -84,7 +85,8 @@ flowchart LR
 ## Machine learning (in progress)
 
 [`ml/`](ml/README.md) is the Python side: reading customer replies in English, Hindi and Hinglish.
-Baselines, metrics and the [plan](ml/PLAN.md) are in place. It is not connected to Relay yet.
+Baselines, metrics and the [plan](ml/PLAN.md) are in place. Relay uses the keyword and date rules from it (`src/reply-reader.ts`),
+and one shared fixture keeps both versions the same. The rules have not been scored on real replies, and no trained model is connected.
 
 ## Limitations
 
@@ -119,13 +121,14 @@ Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### HTTP routes
 
-`GET /health`, `GET /cases`, `GET /cases/{id}`, `GET /evaluation`, `GET /webhook-receipts`, `POST /webhooks/razorpay`, `POST /cases/{id}/suppress`, `POST /cases/{id}/allow-contact`, `POST /cases/{id}/override`, `POST /outbox/{id}/deliver`. Errors are `{ error, code, message }` with stable codes; internal details are never returned.
+`GET /health`, `GET /cases`, `GET /cases/{id}`, `GET /evaluation`, `GET /webhook-receipts`, `POST /webhooks/razorpay`, `POST /cases/{id}/suppress`, `POST /cases/{id}/allow-contact`, `POST /cases/{id}/override`, `POST /cases/{id}/replies` (`{ replyId, text }`), `POST /replies/read` (reads a message, changes nothing), `POST /outbox/{id}/deliver`. Errors are `{ error, code, message }` with stable codes; internal details are never returned.
 
 ### Code layout
 
 - `src/webhook.ts` signature verification, redaction, Razorpay event mapping
 - `src/pipeline.ts` dedup, projection, decision, outbox, outcome (one transaction)
 - `src/policy.ts` eligibility rules; `src/advisor.ts` bounded advisor contract and validation
+- `src/reply-reader.ts` turns a customer's message into facts; `src/replies.ts` turns facts into a step the policy allows
 - `src/adapters/claude-advisor.ts` Claude API adapter (bounded input, JSON parse only; validation stays in `advisor.ts`)
 - `src/store.ts` SQLite repository; `src/http-app.ts` routes and access checks
 - `src/config.ts`, `src/runtime.ts`, `src/server.ts` configuration, startup, graceful shutdown

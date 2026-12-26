@@ -130,7 +130,9 @@ export function createHttpApp(options: HttpAppOptions) {
         );
         return;
       }
-      const control = pathname.match(/^\/cases\/([^/]+)\/(suppress|allow-contact|override)$/);
+      const control = pathname.match(
+        /^\/cases\/([^/]+)\/(suppress|allow-contact|override|replies)$/,
+      );
       if (req.method === 'POST' && control) {
         checkWrite(req, access);
         const caseId = decodeURIComponent(control[1]!);
@@ -145,10 +147,23 @@ export function createHttpApp(options: HttpAppOptions) {
         }
         const body = JSON.parse((await rawBody(req)).toString('utf8')) as {
           action?: string;
+          replyId?: unknown;
+          text?: unknown;
         } | null;
+        if (control[2] === 'replies') {
+          json(res, 200, application.replies.receive(caseId, body?.replyId, body?.text, role));
+          return;
+        }
         if (!ACTIONS.includes(body?.action as Action))
           throw new AppError('BAD_REQUEST', 'invalid action');
         json(res, 200, application.experience.override(caseId, body!.action as Action, role));
+        return;
+      }
+      // Reads a message without changing or storing anything, so a read-only demo may offer it.
+      if (req.method === 'POST' && pathname === '/replies/read') {
+        checkRead(req, access);
+        const body = JSON.parse((await rawBody(req)).toString('utf8')) as { text?: unknown } | null;
+        json(res, 200, application.replies.read(body?.text));
         return;
       }
       const delivery = pathname.match(/^\/outbox\/([^/]+)\/deliver$/);

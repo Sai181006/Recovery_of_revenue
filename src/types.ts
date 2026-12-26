@@ -99,6 +99,8 @@ export type RecoveryCase = {
   reactivatedAt?: string;
   /** Reason already escalated in this episode, so retries do not alert the merchant again. */
   escalatedReason?: string;
+  /** Day the customer said they would pay (YYYY-MM-DD), in this episode. Holds contact until it passes. */
+  promisedOn?: string;
   failure?: NormalizedFailure;
 };
 export type Decision = {
@@ -139,6 +141,7 @@ export type AuditEvent = {
     | 'OUTCOME_RECORDED'
     | 'CASE_SUPPRESSED'
     | 'CONTACT_ALLOWED'
+    | 'REPLY_RECEIVED'
     | 'WAKEUP_SCHEDULED'
     | 'WAKEUP_RUN'
     | 'OVERRIDE_RECORDED'

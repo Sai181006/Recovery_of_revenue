@@ -2,6 +2,8 @@ import { defaultPolicy } from './default-policy.ts';
 import { MerchantExperience } from './experience.ts';
 import { Pipeline } from './pipeline.ts';
 import { noopTelemetry, repositoryDelivery, type ApplicationPorts } from './ports.ts';
+import { keywordReader } from './reply-reader.ts';
+import { ReplyDesk } from './replies.ts';
 import type { Policy } from './types.ts';
 import { WebhookProcessor, type WebhookContext } from './webhook.ts';
 
@@ -38,6 +40,13 @@ export function createApplication(options: ApplicationOptions) {
     telemetry,
     policy,
   );
+  const replies = new ReplyDesk(
+    options.repository,
+    policy,
+    options.clock,
+    delivery,
+    options.replyReader ?? keywordReader,
+  );
   const webhook = new WebhookProcessor(
     options.repository,
     pipeline,
@@ -52,6 +61,7 @@ export function createApplication(options: ApplicationOptions) {
     repository: options.repository,
     pipeline,
     experience,
+    replies,
     webhook,
     close() {
       if (closed) return;

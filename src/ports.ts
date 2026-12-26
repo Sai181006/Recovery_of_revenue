@@ -1,4 +1,5 @@
 import type { Advisor } from './advisor.ts';
+import type { ReplyReader } from './reply-reader.ts';
 import type { AuditEvent, Decision, Outcome, RecoveryCase, RecoveryEvent } from './types.ts';
 
 export type OutboxItem = {
@@ -44,6 +45,8 @@ export interface RecoveryRepository {
   isSuppressed(caseId: string): boolean;
   scheduleWakeup(caseId: string, wakeAt: string): void;
   clearWakeup(caseId: string): void;
+  /** False when this reply was already received. */
+  recordReply(replyId: string, caseId: string, at: string): boolean;
   dueWakeups(now: string, limit: number): Array<{ caseId: string; wakeAt: string }>;
   saveCase(recoveryCase: RecoveryCase): void;
   saveDecision(decision: Decision): void;
@@ -91,6 +94,7 @@ export type ApplicationPorts = {
   repository: RecoveryRepository;
   clock: Clock;
   advisor?: Advisor;
+  replyReader?: ReplyReader;
   delivery?: DeliveryExecutor;
   telemetry?: Telemetry;
 };

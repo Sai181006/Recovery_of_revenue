@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -109,3 +110,12 @@ def test_small_metrics():
     assert kappa([1, 1, 0, 0], [1, 0, 1, 0]) == 0
     curve = error_by_coverage(np.array([0.9, 0.8, 0.2, 0.1]), np.array([1, 1, 0, 1]), (0.5, 1.0))
     assert [round(c["error"], 2) for c in curve] == [0.0, 0.25]
+
+
+def test_the_typescript_reader_is_held_to_the_same_answers():
+    fixture = json.loads((Path(__file__).parents[2] / "fixtures" / "reply-parity.json").read_text(encoding="utf-8"))
+    today = date.fromisoformat(fixture["today"])
+    for row in fixture["messages"]:
+        labels = keywords.predict(row["text"])
+        day = promised_date(row["text"], today) if "promise_to_pay" in labels else None
+        assert (sorted(labels), day and str(day)) == (row["labels"], row["promisedOn"]), row["text"]

@@ -7,7 +7,13 @@ const script = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/app.css', 'utf8');
 
 test('merchant workspace contains every documented vertical-slice view', () => {
-  for (const page of ['overview-page', 'cases-page', 'evaluation-page', 'audit-page']) {
+  for (const page of [
+    'overview-page',
+    'cases-page',
+    'replies-page',
+    'evaluation-page',
+    'audit-page',
+  ]) {
     assert.match(html, new RegExp(`id="${page}"`));
   }
   assert.match(html, /id="case-dialog"/);

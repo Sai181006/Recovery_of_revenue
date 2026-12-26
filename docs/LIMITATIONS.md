@@ -27,6 +27,12 @@ processed no real money.
 ## What is simulated or missing
 
 - **Customer messaging:** messages go to a simulated outbox; nothing is sent.
+- **Customer replies:** no inbox is connected; replies come in through `POST /cases/{id}/replies`
+  from the merchant side. The reader is keyword and date rules only. It has not been scored on
+  messages written by other people, so its accuracy is unknown, and it will misread some
+  (spelling, sarcasm, negation such as "I have not already paid"). Mistakes are kept cheap: no
+  reply can close a case or credit money, a promise holds contact for at most 31 days and once
+  per failure, and anything unclear goes to a person.
 - **Payment links / recovery flow:** simulated. The URL allowlist check does not prove a link
   belongs to the right customer.
 - **Authentication:** none. Dashboard roles come from an `X-Merchant-Role` header. The only

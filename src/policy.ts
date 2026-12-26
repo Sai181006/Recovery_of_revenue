@@ -22,6 +22,10 @@ function quiet(now: string, p: Policy) {
     ? hour >= p.quietHours.start || hour < p.quietHours.end
     : hour >= p.quietHours.start && hour < p.quietHours.end;
 }
+/** The calendar date (YYYY-MM-DD) in the merchant's time zone. */
+export function localDate(now: string, p: Policy) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: p.timezone }).format(new Date(now));
+}
 /** Blocks that do not go away with time. */
 function contactRuledOut(c: RecoveryCase, e: RecoveryEvent, p: Policy) {
   return (
@@ -50,6 +54,16 @@ export function nextCheckAt(
   reasons: string[],
 ): string | undefined {
   if (reasons.includes('PLATFORM_RETRY_IMMINENT')) return e.retryAt;
+  if (reasons.includes('PROMISE_PENDING') && c.promisedOn) {
+    // The day after the promise starts no earlier than this in any time zone.
+    let at = Math.max(Date.parse(now), Date.parse(c.promisedOn) + 10 * 3_600_000);
+    while (
+      localDate(new Date(at).toISOString(), p) <= c.promisedOn ||
+      quiet(new Date(at).toISOString(), p)
+    )
+      at = Math.floor(at / QUARTER_HOUR) * QUARTER_HOUR + QUARTER_HOUR;
+    return new Date(at).toISOString();
+  }
   if (!reasons.includes('CONTACT_GUARDRAIL') || contactRuledOut(c, e, p)) return undefined;
   const cooldownEnds = c.lastContactAt
     ? Date.parse(c.lastContactAt) + p.cooldownHours * 3_600_000
@@ -97,6 +111,13 @@ export function evaluate(
   // small amount, so the merchant hears about it instead of the case waiting silently.
   if (!c.failure)
     return { eligible: ['WAIT', 'ESCALATE_TO_MERCHANT'], reasons: ['FAILURE_DETAILS_MISSING'] };
+  if (c.promisedOn) {
+    if (localDate(now, p) <= c.promisedOn)
+      return { eligible: ['WAIT'], reasons: ['PROMISE_PENDING'] };
+    // The day has passed without a payment and nobody may write again, so a person should know.
+    if (contactRuledOut(c, e, p))
+      return { eligible: ['ESCALATE_TO_MERCHANT'], reasons: ['PROMISE_NOT_KEPT'] };
+  }
   if (contactRuledOut(c, e, p) || quiet(now, p) || inCooldown(c, now, p))
     return { eligible: ['WAIT'], reasons: ['CONTACT_GUARDRAIL'] };
   const eligible: Action[] = ['WAIT'];

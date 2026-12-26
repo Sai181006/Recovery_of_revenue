@@ -9,6 +9,7 @@ export class Store implements RecoveryRepository {
       `PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS webhook_receipts(seq INTEGER PRIMARY KEY AUTOINCREMENT,receipt_id TEXT UNIQUE NOT NULL,event_id TEXT NOT NULL,received_at TEXT NOT NULL,verification TEXT NOT NULL,processing_status TEXT NOT NULL,redacted_payload TEXT NOT NULL,error TEXT); CREATE TABLE IF NOT EXISTS inbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL,received_at TEXT NOT NULL,payload TEXT NOT NULL,duplicate INTEGER NOT NULL DEFAULT 0); CREATE UNIQUE INDEX IF NOT EXISTS one_original ON inbox(event_id) WHERE duplicate=0; CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,event_id TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,dispatch_key TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,action TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS outcomes(id TEXT PRIMARY KEY,event_id TEXT UNIQUE NOT NULL,case_id TEXT NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS suppressions(case_id TEXT PRIMARY KEY,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS wakeups(case_id TEXT PRIMARY KEY,wake_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS replies(id TEXT PRIMARY KEY,case_id TEXT NOT NULL,at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS wakeups_due ON wakeups(wake_at);
 CREATE INDEX IF NOT EXISTS inbox_event ON inbox(event_id);
 CREATE INDEX IF NOT EXISTS decisions_case ON decisions(case_id);
@@ -70,6 +71,14 @@ CREATE INDEX IF NOT EXISTS outcomes_case ON outcomes(case_id);`,
   }
   clearWakeup(caseId: string) {
     this.db.prepare('DELETE FROM wakeups WHERE case_id=?').run(caseId);
+  }
+  recordReply(replyId: string, caseId: string, at: string) {
+    return (
+      Number(
+        this.db.prepare('INSERT OR IGNORE INTO replies VALUES(?,?,?)').run(replyId, caseId, at)
+          .changes,
+      ) === 1
+    );
   }
   dueWakeups(now: string, limit: number) {
     return this.db

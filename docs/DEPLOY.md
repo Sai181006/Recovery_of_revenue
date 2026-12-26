@@ -5,7 +5,8 @@ It holds no Razorpay keys, no webhook secret and no real customer data. It is no
 production deployment.
 
 What visitors can do: browse the overview, the case queue, case detail (decision,
-eligible/prohibited actions, audit timeline, message preview) and the evaluation page.
+eligible/prohibited actions, audit timeline, message preview), the reply reader (nothing typed
+there is stored or applied) and the evaluation page.
 What they cannot do: suppress, override or mark delivery — `READ_ONLY=true` makes every
 control return 403, and the dashboard hides the buttons.
 
