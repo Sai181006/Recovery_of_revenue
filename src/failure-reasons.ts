@@ -69,6 +69,8 @@ export const FAILURE_REASONS = new Map<string, Entry>(
     payment_cancelled: ['customer', 'manual_review', ['customer']],
     payment_declined: ['customer', 'manual_review', ['customer']],
     payment_risk_check_failed: ['issuer_or_gateway', 'manual_review', ['internal', 'issuer_bank']],
+    // Razorpay's test card page spells insufficient_funds this way.
+    insufficient_fund: ['customer', 'fund_account', ['customer']],
     // Names used by the synthetic fixtures, not by the documented list.
     expired_card: ['customer', 'update_method', ['customer']],
     card_blocked: ['customer', 'update_method', ['customer']],
