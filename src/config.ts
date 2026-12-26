@@ -20,6 +20,8 @@ export type RuntimeConfig = {
   adminToken?: string | undefined;
   timezone: string;
   publicBaseUrl?: string | undefined;
+  /** Optional LLM for replies the rules cannot read. Off unless all three are set. */
+  replyLlm?: { url: string; model: string; key: string };
   modelProvider?: string | undefined;
   modelName?: string | undefined;
   modelApiKey?: string | undefined;
@@ -62,6 +64,17 @@ export function parseRuntimeConfig(
   } catch {
     issues.push('POLICY_TIMEZONE must be an IANA time zone such as Asia/Kolkata');
   }
+  const url = present(environment.REPLY_LLM_URL);
+  const model = present(environment.REPLY_LLM_MODEL);
+  const key = present(environment.REPLY_LLM_KEY);
+  if ((url || model || key) && !(url && model && key))
+    issues.push('REPLY_LLM_URL, REPLY_LLM_MODEL and REPLY_LLM_KEY must be set together');
+  if (
+    url &&
+    !/^https:\/\/[^\s/@]+(\/|$)/.test(url) &&
+    !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)
+  )
+    issues.push('REPLY_LLM_URL must be https (http is allowed for localhost only)');
   if (issues.length) throw new AppError('CONFIG_INVALID', 'Invalid runtime configuration.', issues);
   return {
     mode,
@@ -83,6 +96,7 @@ export function parseRuntimeConfig(
       trustedUpdateLinkAvailable: false,
     },
     readOnly: present(environment.READ_ONLY) === 'true',
+    ...(url && model && key ? { replyLlm: { url, model, key } } : {}),
     ...(present(environment.ADMIN_TOKEN) ? { adminToken: present(environment.ADMIN_TOKEN) } : {}),
     ...(present(environment.PUBLIC_BASE_URL)
       ? { publicBaseUrl: present(environment.PUBLIC_BASE_URL) }

@@ -47,7 +47,7 @@ const personal =
   /^(name|customer_name|mobile|notes|address|billing_address|shipping_address|customer_details|ip)$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?<![A-Za-z0-9_])\+?\d[\d\s-]{8,}\d(?![A-Za-z0-9_])/g;
-const redactText = (value: string) =>
+export const redactText = (value: string) =>
   value.replace(EMAIL, '[REDACTED_EMAIL]').replace(PHONE, '[REDACTED_PHONE]');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 24);
 

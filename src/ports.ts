@@ -1,5 +1,5 @@
 import type { Advisor } from './advisor.ts';
-import type { ReplyReader } from './reply-reader.ts';
+import type { BackupReader, ReplyReader } from './reply-reader.ts';
 import type { AuditEvent, Decision, Outcome, RecoveryCase, RecoveryEvent } from './types.ts';
 
 export type OutboxItem = {
@@ -95,6 +95,8 @@ export type ApplicationPorts = {
   clock: Clock;
   advisor?: Advisor;
   replyReader?: ReplyReader;
+  /** Optional second reader for replies the rules cannot read. */
+  replyBackup?: BackupReader;
   delivery?: DeliveryExecutor;
   telemetry?: Telemetry;
 };

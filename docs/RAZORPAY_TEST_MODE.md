@@ -114,6 +114,16 @@ git commit -m "Add redacted Razorpay test-mode webhook captures"
 Stop the tunnel and the capture server. In the Razorpay test dashboard, delete or disable the
 webhook (its URL is a temporary tunnel). Optionally regenerate the test webhook secret.
 
+## What happened on the first try (26 December 2026)
+
+- The account was not offered any `subscription.*` webhook events. Subscriptions may need to be
+  enabled for the account first; ask Razorpay support.
+- On a test payment link, the practice bank page often failed after choosing an outcome:
+
+  ![Error from Razorpay's practice bank page: the id provided does not exist](images/razorpay-test-bank-error.webp)
+
+- One payment succeeded while the capture server was off, so nothing was captured.
+
 ## What this does not prove
 
 - Test-mode payloads can differ from live mode. Captures prove the parser and safety rules

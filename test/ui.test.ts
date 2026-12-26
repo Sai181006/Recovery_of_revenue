@@ -11,6 +11,7 @@ test('merchant workspace contains every documented vertical-slice view', () => {
     'overview-page',
     'cases-page',
     'replies-page',
+    'razorpay-page',
     'evaluation-page',
     'audit-page',
   ]) {

@@ -46,6 +46,7 @@ export function createApplication(options: ApplicationOptions) {
     options.clock,
     delivery,
     options.replyReader ?? keywordReader,
+    options.replyBackup,
   );
   const webhook = new WebhookProcessor(
     options.repository,

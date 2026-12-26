@@ -3,12 +3,21 @@ import { AppError } from './errors.ts';
 import { preview, type MerchantRole } from './experience.ts';
 import { evaluate, localDate, nextCheckAt } from './policy.ts';
 import type { Clock, DeliveryExecutor, ExistingCaseView, RecoveryRepository } from './ports.ts';
-import { REPLY_LABELS, type ReplyFacts, type ReplyReader } from './reply-reader.ts';
+import {
+  promisedDate,
+  REPLY_LABELS,
+  type BackupReader,
+  type ReplyFacts,
+  type ReplyReader,
+} from './reply-reader.ts';
+import { redactText } from './webhook.ts';
 import type { Action, AuditEvent, Policy, RecoveryCase, RecoveryEvent } from './types.ts';
 
 export type ReplyStep =
   'STOP_CONTACT' | 'WAIT_FOR_PROMISED_DATE' | 'OFFER_UPDATE_LINK' | 'RECORD_CLAIM' | 'ASK_A_PERSON';
 export type ReplyPlan = { step: ReplyStep; reason: string };
+
+export type ReadReply = ReplyFacts & ReplyPlan & { reader: string };
 
 export const MAX_REPLY_LENGTH = 1000;
 /** A later date than this is not a plan to pay; a person should look. */
@@ -35,28 +44,49 @@ export function planReply(facts: ReplyFacts, today: string): ReplyPlan {
     : { step: 'ASK_A_PERSON', reason: 'REPLY_PROMISE_TOO_FAR' };
 }
 
+/** Turns a backup reader's answer into facts, or throws. Extra fields are ignored. */
+function checkFacts(answer: unknown, text: string, today: string): ReplyFacts {
+  const { labels, promisedOn } = (answer ?? {}) as { labels?: unknown; promisedOn?: unknown };
+  if (!Array.isArray(labels) || labels.some((label) => !REPLY_LABELS.includes(label)))
+    throw new Error('bad labels');
+  const facts: ReplyFacts = { labels: REPLY_LABELS.filter((label) => labels.includes(label)) };
+  if (!facts.labels.includes('promise_to_pay')) return facts;
+  const valid =
+    typeof promisedOn === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(promisedOn) &&
+    new Date(`${promisedOn}T00:00:00Z`).getTime() > 0 &&
+    new Date(`${promisedOn}T00:00:00Z`).toISOString().startsWith(promisedOn);
+  const ruled = promisedDate(text, today);
+  // When the date rules and the model disagree, a person decides.
+  if (valid && (!ruled || ruled === promisedOn)) facts.promisedOn = promisedOn;
+  return facts;
+}
+
 export class ReplyDesk {
   readonly store: RecoveryRepository;
   readonly policy: Policy;
   readonly clock: Clock;
   readonly delivery: DeliveryExecutor;
   readonly reader: ReplyReader;
+  readonly backup: BackupReader | undefined;
   constructor(
     store: RecoveryRepository,
     policy: Policy,
     clock: Clock,
     delivery: DeliveryExecutor,
     reader: ReplyReader,
+    backup?: BackupReader,
   ) {
     this.store = store;
     this.policy = policy;
     this.clock = clock;
     this.delivery = delivery;
     this.reader = reader;
+    this.backup = backup;
   }
 
   /** Reads a message and says what it asks for. Changes and stores nothing. */
-  read(text: unknown, at = this.clock.now()) {
+  read(text: unknown, at = this.clock.now()): ReadReply {
     if (typeof text !== 'string' || !text.trim() || text.length > MAX_REPLY_LENGTH)
       throw new AppError('BAD_REQUEST', 'invalid reply text');
     const today = localDate(at, this.policy);
@@ -71,6 +101,36 @@ export class ReplyDesk {
   }
 
   /**
+   * Like read(), but asks the backup reader when the rules find nothing. Emails and phone
+   * numbers are masked first. If the backup fails, the reply goes to a person as before.
+   */
+  async readWithBackup(text: unknown, at = this.clock.now()): Promise<ReadReply> {
+    const ruled = this.read(text, at);
+    if (!this.backup || ruled.reason !== 'REPLY_UNCLEAR') return ruled;
+    const today = localDate(at, this.policy);
+    try {
+      const answer = await this.backup.read(redactText(text as string), today);
+      const facts = checkFacts(answer, text as string, today);
+      return { ...facts, ...planReply(facts, today), reader: this.backup.version };
+    } catch {
+      return ruled;
+    }
+  }
+
+  /** receive(), with the backup reader. A caller who may not reply never costs a model call. */
+  async receiveWithBackup(
+    caseId: string,
+    replyId: unknown,
+    text: unknown,
+    role: MerchantRole,
+    at = this.clock.now(),
+  ) {
+    this.checkCaller(replyId, role);
+    if (!this.store.getCase(caseId)) throw new AppError('NOT_FOUND', 'case not found');
+    return this.receive(caseId, replyId, text, role, at, await this.readWithBackup(text, at));
+  }
+
+  /**
    * Applies one reply to a case. The text itself is not stored, only the facts read from it.
    * No reply can close a case or credit a payment: only a payment event does that.
    */
@@ -80,12 +140,10 @@ export class ReplyDesk {
     text: unknown,
     role: MerchantRole,
     at = this.clock.now(),
+    read?: ReadReply,
   ) {
-    if (!['merchant_operator', 'merchant_admin'].includes(role))
-      throw new AppError('FORBIDDEN', 'forbidden');
-    if (typeof replyId !== 'string' || !/^[\w.:-]{1,100}$/.test(replyId))
-      throw new AppError('BAD_REQUEST', 'invalid reply id');
-    const { step: asked, reason, ...facts } = this.read(text, at);
+    this.checkCaller(replyId, role);
+    const { step: asked, reason, ...facts } = read ?? this.read(text, at);
     return this.store.transaction(() => {
       const c = this.store.getCase(caseId);
       if (!c) throw new AppError('NOT_FOUND', 'case not found');
@@ -95,6 +153,13 @@ export class ReplyDesk {
       this.audit(c, replyId, at, 'REPLY_RECEIVED', { ...facts, ...plan });
       return this.store.view(caseId) as ExistingCaseView;
     });
+  }
+
+  private checkCaller(replyId: unknown, role: MerchantRole): asserts replyId is string {
+    if (!['merchant_operator', 'merchant_admin'].includes(role))
+      throw new AppError('FORBIDDEN', 'forbidden');
+    if (typeof replyId !== 'string' || !/^[\w.:-]{1,100}$/.test(replyId))
+      throw new AppError('BAD_REQUEST', 'invalid reply id');
   }
 
   private apply(

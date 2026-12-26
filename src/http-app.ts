@@ -30,6 +30,7 @@ const staticTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
 };
 
 function json(res: ServerResponse, status: number, body: unknown) {
@@ -41,7 +42,8 @@ function json(res: ServerResponse, status: number, body: unknown) {
 
 function serveStatic(res: ServerResponse, pathname: string, publicDir: string) {
   const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-  if (!['index.html', 'app.css', 'app.js', 'mark.svg'].includes(file)) return false;
+  const known = ['index.html', 'app.css', 'app.js', 'mark.svg'];
+  if (!known.includes(file) && !/^razorpay\/[a-z-]+\.webp$/.test(file)) return false;
   try {
     const body = readFileSync(join(publicDir, file));
     res.statusCode = 200;
@@ -151,7 +153,11 @@ export function createHttpApp(options: HttpAppOptions) {
           text?: unknown;
         } | null;
         if (control[2] === 'replies') {
-          json(res, 200, application.replies.receive(caseId, body?.replyId, body?.text, role));
+          json(
+            res,
+            200,
+            await application.replies.receiveWithBackup(caseId, body?.replyId, body?.text, role),
+          );
           return;
         }
         if (!ACTIONS.includes(body?.action as Action))
@@ -163,7 +169,14 @@ export function createHttpApp(options: HttpAppOptions) {
       if (req.method === 'POST' && pathname === '/replies/read') {
         checkRead(req, access);
         const body = JSON.parse((await rawBody(req)).toString('utf8')) as { text?: unknown } | null;
-        json(res, 200, application.replies.read(body?.text));
+        // Anyone can call a public demo, so it never spends the owner's model credit.
+        json(
+          res,
+          200,
+          access.readOnly
+            ? application.replies.read(body?.text)
+            : await application.replies.readWithBackup(body?.text),
+        );
         return;
       }
       const delivery = pathname.match(/^\/outbox\/([^/]+)\/deliver$/);

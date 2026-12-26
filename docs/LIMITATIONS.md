@@ -33,6 +33,9 @@ processed no real money.
   (spelling, sarcasm, negation such as "I have not already paid"). Mistakes are kept cheap: no
   reply can close a case or credit money, a promise holds contact for at most 31 days and once
   per failure, and anything unclear goes to a person.
+- **LLM for replies:** optional, off by default and never called by the public demo. Tested with
+  fake answers only. Turning it on sends message text (emails and phone numbers masked, names
+  not) to the provider you choose.
 - **Payment links / recovery flow:** simulated. The URL allowlist check does not prove a link
   belongs to the right customer.
 - **Authentication:** none. Dashboard roles come from an `X-Merchant-Role` header. The only

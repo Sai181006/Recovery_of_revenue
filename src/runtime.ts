@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createApplication } from './application.ts';
+import { createLlmReplyReader } from './adapters/llm-reply-reader.ts';
 import type { RuntimeConfig } from './config.ts';
 import { defaultPolicy } from './default-policy.ts';
 import { createHttpApp } from './http-app.ts';
@@ -20,6 +21,7 @@ export function createRuntime(config: RuntimeConfig, dependencies: RuntimeDepend
     repository,
     clock: dependencies.clock ?? systemClock,
     ...(dependencies.telemetry ? { telemetry: dependencies.telemetry } : {}),
+    ...(config.replyLlm ? { replyBackup: createLlmReplyReader(config.replyLlm) } : {}),
     webhookSecret: config.webhookEnabled ? config.webhookSecret : '',
     webhookContext: config.webhookContext,
     policy: { ...defaultPolicy, timezone: config.timezone },

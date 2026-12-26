@@ -33,7 +33,12 @@ if (mode === 'syntax') {
       violations.push(`${file}: payment credential field`);
     if (file.startsWith('src') && /https?:\/\/(?!localhost)/.test(source))
       violations.push(`${file}: external URL`);
-    if (file.startsWith('src') && /\bfetch\s*\(/.test(source))
+    // The optional reply reader (src/adapters/llm-reply-reader.ts) is the one file that may call out.
+    if (
+      file.startsWith('src') &&
+      !file.endsWith('llm-reply-reader.ts') &&
+      /\bfetch\b\s*[(,;]/.test(source)
+    )
       violations.push(`${file}: external integration`);
   }
   if (violations.length) throw new Error(violations.join('\n'));

@@ -14,6 +14,11 @@ export type ReplyLabel = (typeof REPLY_LABELS)[number];
 export type ReplyFacts = { labels: ReplyLabel[]; promisedOn?: string };
 /** `today` is a calendar date (YYYY-MM-DD) in the merchant's time zone. */
 export type ReplyReader = { version: string; read: (text: string, today: string) => ReplyFacts };
+/** Asked only when the rules find nothing. Its answer is untrusted until ReplyDesk checks it. */
+export type BackupReader = {
+  version: string;
+  read: (text: string, today: string) => Promise<unknown>;
+};
 
 // JavaScript's \b only knows Latin letters, so word edges are spelled out.
 const L = '(?<![\\p{L}\\p{N}_])';
