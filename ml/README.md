@@ -41,7 +41,7 @@ Reproduce with the two commands at the top of `relay_ml/date_spans.py`.
 ## Next: the fine-tuned model
 
 Open [`train_dates.ipynb`](https://colab.research.google.com/github/Sai181006/Recovery_of_revenue/blob/main/ml/notebooks/train_dates.ipynb)
-in Colab, choose a GPU runtime and run every cell. It trains
+in Colab or Kaggle, turn on a GPU (and Internet on Kaggle) and run every cell. It downloads its own data and trains
 [HingRoBERTa-mixed](https://huggingface.co/l3cube-pune/hing-roberta-mixed) (CC BY 4.0, Nayak and
 Joshi, 2022) three times with different seeds. The epoch is chosen on dev. Report the mean and
 range of the three test scores, not the best one, and do not change settings after seeing them.
